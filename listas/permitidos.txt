@@ -1,0 +1,19 @@
+# W11 Pro Debloat - Dominios que NUNCA se bloquean (incluye sus subdominios)
+
+# La única IA bienvenida
+claude.ai
+claude.com
+anthropic.com
+claudeusercontent.com
+
+# Para que los scripts puedan actualizarse
+github.com
+githubusercontent.com
+jsdelivr.net
+
+# winget y Microsoft Store (instalar/actualizar programas)
+cdn.winget.microsoft.com
+winget.azureedge.net
+storeedgefd.dsx.mp.microsoft.com
+displaycatalog.mp.microsoft.com
+aka.ms

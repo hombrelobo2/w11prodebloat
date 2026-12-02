@@ -27,7 +27,7 @@ param(
     [switch]$NoUpdate
 )
 
-$ScriptVersion = '1.0.0'
+$ScriptVersion = '1.1.0'
 $UpdateUrl     = 'https://raw.githubusercontent.com/hombrelobo2/w11prodebloat/main/w11-debloat.ps1'
 $InstallerUrl  = $UpdateUrl -replace 'w11-debloat\.ps1$', 'install.ps1'
 
@@ -925,6 +925,7 @@ while ($true) {
     Write-Host '  5. Reaplicar automáticamente tras actualizaciones de Windows'
     Write-Host '  6. Actualizar todos los programas instalados (winget upgrade)'
     Write-Host '  7. Crear punto de restauración'
+    Write-Host '  8. ESCUDO DE RED: hosts, DNS cifrado, telemetría e IA de apps, firewall'
     Write-Host '  0. Salir'
     switch ((Read-Host "`n  Opción").Trim()) {
         '1' {
@@ -941,6 +942,19 @@ while ($true) {
             Pause-Key
         }
         '7' { New-RestorePoint ; Pause-Key }
+        '8' {
+            $hp = Join-Path (Split-Path -Parent $PSCommandPath) 'w11-hosts.ps1'
+            if (-not (Test-Path $hp)) {
+                $hp = Join-Path $Root 'w11-hosts.ps1'
+                try {
+                    $wc = New-Object System.Net.WebClient
+                    $txt = [Text.Encoding]::UTF8.GetString($wc.DownloadData(($UpdateUrl -replace 'w11-debloat\.ps1$', 'w11-hosts.ps1') + '?t=' + [DateTime]::UtcNow.Ticks))
+                    if ($txt.Length -gt 0 -and $txt[0] -eq [char]0xFEFF) { $txt = $txt.Substring(1) }
+                    Save-Utf8Bom $hp $txt
+                } catch { Write-Err "No se pudo descargar w11-hosts.ps1: $($_.Exception.Message)" }
+            }
+            if (Test-Path $hp) { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $hp } else { Pause-Key }
+        }
         '0' { try { Stop-Transcript | Out-Null } catch {} ; exit }
     }
 }

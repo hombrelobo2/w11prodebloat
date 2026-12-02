@@ -1,0 +1,29 @@
+# W11 Pro Debloat - Telemetría de aplicaciones (complementa a las listas grandes)
+# Solo endpoints de telemetría/diagnóstico conocidos. NUNCA dominios de licencias o activación.
+# Para añadir: un dominio por línea (envía un PR o usa tu bloquear.txt local).
+
+# Microsoft Office / Windows (diagnóstico y errores)
+nexus.officeapps.live.com
+nexusrules.officeapps.live.com
+self.events.data.microsoft.com
+mobile.events.data.microsoft.com
+browser.events.data.microsoft.com
+v10.events.data.microsoft.com
+v20.events.data.microsoft.com
+umwatson.events.data.microsoft.com
+watson.telemetry.microsoft.com
+oca.telemetry.microsoft.com
+sqm.telemetry.microsoft.com
+telecommand.telemetry.microsoft.com
+vortex.data.microsoft.com
+vortex-win.data.microsoft.com
+
+# Visual Studio Code
+dc.services.visualstudio.com
+
+# Mozilla Firefox
+incoming.telemetry.mozilla.org
+
+# NVIDIA
+telemetry.nvidia.com
+events.gfe.nvidia.com

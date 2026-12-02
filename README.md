@@ -1,6 +1,8 @@
 # W11 Pro Debloat
 
-Script de PowerShell para dejar limpia una instalación nueva de **Windows 11**: quita apps basura, telemetría, IA (Copilot, Recall…), anuncios y la obligación de usar cuenta Microsoft, y te ofrece instalar tus programas de siempre en un par de pulsaciones.
+Scripts de PowerShell para dejar limpia una instalación nueva de **Windows 11**: quita apps basura, telemetría, IA (Copilot, Recall…), anuncios y la obligación de usar cuenta Microsoft, y te ofrece instalar tus programas de siempre en un par de pulsaciones.
+
+Incluye un segundo script, el **Escudo de red** (`w11-hosts.ps1`), que corta telemetría, rastreo e IA a nivel de red: hosts con listas mantenidas, DNS cifrado, políticas de apps y firewall.
 
 **Se actualiza solo**: cada vez que arranca compara su versión con la de este repositorio y, si hay una más nueva, se reemplaza y se reinicia.
 
@@ -16,6 +18,7 @@ Script de PowerShell para dejar limpia una instalación nueva de **Windows 11**:
 - [Instalador de software](#instalador-de-software)
 - [Cuenta local y autounattend.xml](#cuenta-local-y-autounattendxml)
 - [Reaplicar automáticamente](#reaplicar-automáticamente)
+- [Escudo de red (w11-hosts.ps1)](#escudo-de-red-w11-hostsps1)
 - [Autoactualización](#autoactualización)
 - [Parámetros](#parámetros)
 - [Archivos y registros](#archivos-y-registros)
@@ -63,6 +66,7 @@ El script pide permisos de administrador él solo. Si Windows SmartScreen avisa 
 | **5. Reaplicar automáticamente** | Crea/quita una tarea que reaplica el debloat al iniciar sesión. |
 | **6. Actualizar programas** | `winget upgrade --all` para poner al día todo lo instalado. |
 | **7. Punto de restauración** | Crea uno manualmente. |
+| **8. Escudo de red** | Abre `w11-hosts.ps1` (lo descarga si no está). Ver [Escudo de red](#escudo-de-red-w11-hostsps1). |
 
 En la cabecera verás tu usuario, si es cuenta **Local** o **MicrosoftAccount**, y el estado de la autoactualización y la tarea programada.
 
@@ -161,6 +165,124 @@ Para quitarla: vuelve al menú **5** y elige **Q**.
 
 ---
 
+## Escudo de red (w11-hosts.ps1)
+
+El debloat apaga la telemetría *desde dentro* de Windows. El escudo la corta *en la red*, por capas, para que lo que se escape de una lo pare la siguiente:
+
+```
+ App / Windows ──► 1. hosts ──► 2. DNS cifrado con filtro ──► Internet
+                       ▲                                      ▲
+     3. políticas: la app ni lo intenta        4. firewall: el programa no sale
+```
+
+Se abre desde el menú principal (opción **8**) o directamente:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\w11-hosts.ps1
+```
+
+### P. Modo paranoico
+
+Aplica de una vez todo lo recomendado: hosts (HaGeZi Normal + telemetría Windows/Office + otras IA + telemetría de apps), DNS cifrado con Quad9, políticas de telemetría e IA en todas las apps y actualización semanal de las listas.
+
+### 1. Bloqueo por hosts
+
+En vez de una lista fija de hace años, descarga listas **mantenidas a diario** por la comunidad.
+
+**Lista general** (elige una):
+
+| Lista | Dominios | Cuándo |
+|---|---|---|
+| HaGeZi Light | ~80.000 | Si no quieres ninguna sorpresa. |
+| **HaGeZi Normal** | ~180.000 | **Recomendada**: anuncios, rastreo, telemetría, malware. |
+| HaGeZi Pro | ~230.000 | Más agresiva; puede romper alguna web (desbloquéala con la opción 2). |
+| StevenBlack Unified | ~79.000 | La clásica de toda la vida. |
+
+**Listas extra** (combinables):
+
+| Lista | Por defecto | Origen |
+|---|:-:|---|
+| Telemetría de Windows y Office | ✅ | HaGeZi `native.winoffice` |
+| **Otras IA** (Copilot web, Gemini, ChatGPT, Perplexity, Grok, DeepSeek, Meta AI…) | ✅ | [`listas/ia.txt`](listas/ia.txt) |
+| Telemetría de apps (Office, VS Code, Firefox, NVIDIA…) | ✅ | [`listas/telemetria-apps.txt`](listas/telemetria-apps.txt) |
+| Redes sociales / Apuestas / Adultos / Bulos | ⬜ | StevenBlack (extensiones) |
+
+Detalles técnicos:
+- Se escribe en **formato comprimido** (9 dominios por línea, `0.0.0.0`). Windows lleva mal los hosts enormes, y así no hace falta desactivar el servicio Cliente DNS.
+- Solo toca el bloque entre las marcas `# >>> W11PRODEBLOAT` y `# <<< W11PRODEBLOAT`. **Tus entradas propias se respetan.**
+- Guarda el hosts original la primera vez y una copia en cada cambio (las 5 últimas).
+- Las listas se guardan en caché: si no hay Internet, regenera con la última copia.
+- Opción de dejar el hosts en **solo lectura**.
+- **Nunca se bloquean** los dominios de [`listas/permitidos.txt`](listas/permitidos.txt) ni sus subdominios: Claude/Anthropic (la única IA invitada 😄), GitHub y jsDelivr (para que los scripts se actualicen), winget y Microsoft Store.
+
+### 2 y 3. Comprobar dominios y tus listas
+
+- **Opción 2**: escribe un dominio (o pega una URL) y te dice si está bloqueado. Si algo deja de funcionar, desde ahí lo pasas a permitidos y se regenera al momento, sin descargar nada.
+- **Opción 3**: abre en el Bloc de notas tus listas `bloquear.txt` y `permitir.txt` (un dominio por línea).
+
+### 4. DNS cifrado (DoH)
+
+Configura el DNS cifrado nativo de Windows 11 en todos los adaptadores físicos (IPv4 e IPv6), **sin caída a DNS en claro**. Tu operadora deja de ver qué webs visitas y el servidor añade una segunda capa de filtrado.
+
+| Proveedor | Filtra | Notas |
+|---|---|---|
+| **Quad9** | Malware y phishing | Fundación suiza, no registra IPs. Recomendado. |
+| AdGuard DNS | Anuncios y rastreadores | Doble capa con el hosts. |
+| Cloudflare for Families | Malware | El más rápido. |
+
+Además obliga a Chrome, Edge, Brave y Firefox a usar el DNS de Windows en lugar de su DoH propio, porque si no **se saltarían el hosts**.
+
+> Mullvad cerró su DNS público el 2 de noviembre de 2026, por eso no está en la lista.
+>
+> En redes con portal cautivo (hoteles, aeropuertos) puede no cargar la página de acceso: usa *Restaurar DNS automático* y vuelve a activarlo después. Si usas VPN, ella gestiona su propio DNS.
+
+### 5. Telemetría e IA de aplicaciones
+
+Usa **políticas oficiales** de cada fabricante (más fiable que el hosts: la app ni siquiera lo intenta).
+
+| App | Qué se apaga |
+|---|---|
+| Microsoft Office | Telemetría, encuestas, experiencias que analizan tu contenido (incluida la IA), contenido online, experiencias conectadas opcionales, tareas `OfficeTelemetryAgent*`. |
+| Google Chrome | Métricas, feedback, recogida de URLs, **IA generativa**, Privacy Sandbox (anuncios), cookies de terceros. |
+| Brave | **Leo (IA)**, Rewards, Wallet, VPN, P3A, ping de estadísticas. |
+| Microsoft Edge | Datos de diagnóstico, feedback, cookies de terceros (Copilot ya lo quita el debloat). |
+| Firefox | Telemetría, estudios, Pocket, agente de navegador predeterminado. |
+| Adobe Acrobat Reader | Medición de uso, **asistente de IA**, servicios en la nube y Adobe Sign. |
+| .NET / PowerShell | `DOTNET_CLI_TELEMETRY_OPTOUT` y `POWERSHELL_TELEMETRY_OPTOUT`. |
+
+Chrome y Edge mostrarán *"Administrado por tu organización"*: es normal, así se ven aplicadas las políticas (`chrome://policy`).
+
+### 6. Firewall
+
+Corta la entrada y salida de Internet a un `.exe` o a todos los ejecutables de una carpeta. Útil para programas que no deberían llamar a casa. Las reglas van en el grupo *W11 Pro Debloat* del Firewall de Windows y se quitan desde el mismo menú.
+
+### 7. Actualización semanal
+
+Tarea `W11Debloat-ListasHosts` (como SYSTEM, cada domingo, o al encender si estaba apagado): actualiza el script, descarga las listas y regenera el hosts con tu configuración.
+
+### 8. Defender
+
+Defender considera "secuestro del hosts" (`SettingsModifier:Win32/HostsFileHijack`) bloquear ciertos dominios de Microsoft y puede deshacerlo. Esta opción excluye el hosts de Defender. A cambio, Defender no vigilará si un malware lo modifica: actívalo junto con *solo lectura*. Si usas otro antivirus, no hace falta.
+
+### 9. Quitar o restaurar
+
+Quita solo el bloque del script (conservando tus entradas) o restaura el hosts original.
+
+### Qué NO bloquea
+
+- **Licencias y activación** de ningún programa (Office, Adobe, Windows…). Las listas son de telemetría, anuncios, rastreo, malware e IA. Bloquear la activación rompería software con licencia legítima.
+- Telemetría que va por **IP fija** en lugar de por nombre: ningún hosts puede con eso. Para eso está el firewall por programa.
+
+### Archivos
+
+En `C:\ProgramData\W11Debloat\hosts\`: `config.json`, `bloquear.txt`, `permitir.txt`, `hosts.original`, `backups\` y `cache\`.
+
+### Más allá de este PC
+
+Si tienes servidor en casa (un LXC en Proxmox, una Raspberry…), **AdGuard Home** o **Pi-hole** con las mismas listas de HaGeZi protegen toda la red: móviles, tele, consolas. Este escudo sigue siendo útil en el portátil cuando sales de casa.
+
+---
+
 ## Autoactualización
 
 - La versión está en la variable `$ScriptVersion` del script.
@@ -192,6 +314,8 @@ Todo vive en `C:\ProgramData\W11Debloat\`:
 | `config.json` | Categorías elegidas (las usa `-Auto`). |
 | `w11-debloat.ps1` | Copia instalada (si usaste el instalador de una línea o la opción 5). |
 | `logs\*.log` | Registro completo de cada ejecución (se guardan las 15 últimas). |
+| `w11-hosts.ps1` | Copia del escudo de red (si se activó la actualización semanal). |
+| `hosts\` | Configuración, listas personales, copias y caché del escudo de red. |
 
 ---
 
@@ -217,8 +341,9 @@ Todo vive en `C:\ProgramData\W11Debloat\`:
 
 ## Publicar una versión nueva
 
-1. Edita `w11-debloat.ps1`.
-2. **Sube el número** en `$ScriptVersion = 'x.y.z'` (si no lo subes, nadie se actualizará).
+1. Edita `w11-debloat.ps1` o `w11-hosts.ps1`.
+2. **Sube el número** en `$ScriptVersion = 'x.y.z'` de ese script (si no lo subes, nadie se actualizará).
+   Las listas de `listas/` no necesitan versión: se descargan frescas en cada regeneración.
 3. Guarda el archivo en **UTF-8 con BOM** (en VS Code: *Guardar con codificación → UTF-8 with BOM*). Windows PowerShell 5.1 necesita el BOM para leer bien las tildes.
 4. Haz commit y push a `main`. Todos los equipos se actualizan en su siguiente ejecución (GitHub puede tardar ~5 min en servir la versión nueva).
 
