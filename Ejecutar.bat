@@ -3,6 +3,14 @@
 :: Si w11-debloat.ps1 esta junto a este .bat, lo usa (y el propio script se autoactualiza).
 :: Si no esta, descarga la ultima version desde GitHub. Este .bat puede ir solo en un USB.
 setlocal
+
+:: Pedir administrador aqui, para que todo corra en ESTA ventana y los errores se vean
+net session >nul 2>&1
+if errorlevel 1 (
+    powershell.exe -NoProfile -Command "Start-Process -FilePath '%~f0' -ArgumentList '%*' -Verb RunAs"
+    exit /b
+)
+
 set "SCRIPT=%~dp0w11-debloat.ps1"
 set "URL=https://raw.githubusercontent.com/hombrelobo2/w11prodebloat/main/w11-debloat.ps1"
 
@@ -24,3 +32,12 @@ if not exist "%SCRIPT%" (
 
 :run
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT%" %*
+if errorlevel 1 (
+    echo.
+    echo ************************************************************
+    echo  El script ha terminado con un error. Haz una foto o copia
+    echo  el texto rojo de arriba y pasaselo a Claude.
+    echo  Registro: %ProgramData%\W11Debloat\logs
+    echo ************************************************************
+    pause
+)

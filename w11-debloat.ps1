@@ -27,7 +27,7 @@ param(
     [switch]$NoUpdate
 )
 
-$ScriptVersion = '1.1.0'
+$ScriptVersion = '1.1.1'
 $UpdateUrl     = 'https://raw.githubusercontent.com/hombrelobo2/w11prodebloat/main/w11-debloat.ps1'
 $InstallerUrl  = $UpdateUrl -replace 'w11-debloat\.ps1$', 'install.ps1'
 
@@ -131,9 +131,10 @@ function Update-Self {
 
         Write-Ok "Actualizado a la versión $remoteVer. Reiniciando el script..."
         Start-Sleep 1
-        $style = ''; if ($Auto) { $style = '-WindowStyle Hidden ' }
-        Start-Process powershell.exe -ArgumentList "-NoProfile $style-ExecutionPolicy Bypass -File `"$PSCommandPath`" -NoUpdate $(Get-ArgString)"
-        exit
+        # Relanzar en esta misma ventana (si algo falla, el error queda a la vista)
+        $extra = @('-NoUpdate'); if ($Auto) { $extra += '-Auto' }
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath @extra
+        exit $LASTEXITCODE
     } catch {
         Write-Warn2 "No se pudo comprobar si hay actualizaciones ($($_.Exception.Message))."
     }

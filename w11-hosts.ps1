@@ -25,7 +25,7 @@ param(
     [switch]$NoUpdate
 )
 
-$ScriptVersion = '1.0.0'
+$ScriptVersion = '1.0.1'
 $RepoRaw       = 'https://raw.githubusercontent.com/hombrelobo2/w11prodebloat/main'
 $UpdateUrl     = "$RepoRaw/w11-hosts.ps1"
 
@@ -116,9 +116,10 @@ function Update-Self {
         Save-Utf8Bom $PSCommandPath $remote
         if ((Test-Path $InstalledScript) -and ($InstalledScript -ne $PSCommandPath)) { Save-Utf8Bom $InstalledScript $remote }
         Write-Ok "Actualizado a la versión $rv. Reiniciando..."
-        $style = ''; if ($Auto) { $style = '-WindowStyle Hidden ' }
-        Start-Process powershell.exe -ArgumentList "-NoProfile $style-ExecutionPolicy Bypass -File `"$PSCommandPath`" -NoUpdate $(Get-ArgString)"
-        exit
+        # Relanzar en esta misma ventana (si algo falla, el error queda a la vista)
+        $extra = @('-NoUpdate'); if ($Auto) { $extra += '-Auto' }
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath @extra
+        exit $LASTEXITCODE
     } catch { Write-Warn2 "No se pudo comprobar si hay actualizaciones ($($_.Exception.Message))." }
 }
 
@@ -200,8 +201,10 @@ function Get-ListText($key, $url, [switch]$Offline) {
 }
 
 $DomainRe = [regex]::new('^(?=.{1,253}$)([a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?\.)+[a-z0-9][a-z0-9-]{0,61}[a-z0-9]$', 'Compiled')
-$SkipNames = New-Object 'System.Collections.Generic.HashSet[string]' ([string[]]@('localhost','localhost.localdomain','local','broadcasthost','ip6-localhost','ip6-loopback','ip6-localnet','ip6-mcastprefix','ip6-allnodes','ip6-allrouters','ip6-allhosts','0.0.0.0','wpad'))
-$IpTokens  = New-Object 'System.Collections.Generic.HashSet[string]' ([string[]]@('0.0.0.0','127.0.0.1','::','::1','0','::0'))
+$SkipNames = New-Object 'System.Collections.Generic.HashSet[string]'
+foreach ($x in 'localhost','localhost.localdomain','local','broadcasthost','ip6-localhost','ip6-loopback','ip6-localnet','ip6-mcastprefix','ip6-allnodes','ip6-allrouters','ip6-allhosts','0.0.0.0','wpad') { [void]$SkipNames.Add($x) }
+$IpTokens  = New-Object 'System.Collections.Generic.HashSet[string]'
+foreach ($x in '0.0.0.0','127.0.0.1','::','::1','0','::0') { [void]$IpTokens.Add($x) }
 
 function Add-Domains([string]$Text, $Set) {
     $n = 0
@@ -269,7 +272,7 @@ function Build-HostsBlock($cfg, [switch]$Offline) {
     [void]$sb.AppendLine("# Listas: $($summary -join ', ')")
     for ($i = 0; $i -lt $final.Count; $i += 9) {
         $cnt = [Math]::Min(9, $final.Count - $i)
-        [void]$sb.AppendLine('0.0.0.0 ' + [string]::Join(' ', $final.GetRange($i, $cnt)))
+        [void]$sb.AppendLine('0.0.0.0 ' + [string]::Join(' ', $final.GetRange($i, $cnt).ToArray()))
     }
     [void]$sb.Append($MarkEnd)
     return [pscustomobject]@{ Text = $sb.ToString(); Count = $final.Count; Removed = $removed }
